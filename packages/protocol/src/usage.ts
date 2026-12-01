@@ -152,7 +152,7 @@ export const FeedbackReport = z
   })
   .check(
     z.refine((report) => report.reason === undefined || report.vote === "down", {
-      message: "a reason goes with a thumbs down only",
+      error: "a reason goes with a thumbs down only",
     }),
   );
 export type FeedbackReport = z.infer<typeof FeedbackReport>;
