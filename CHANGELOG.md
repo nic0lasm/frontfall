@@ -4,6 +4,8 @@ Every release of Frontfall and what it changes in play, newest first. The format
 
 ## [Unreleased]
 
+## [1.1.2] - 2026-12-01
+
 ### Changed
 
 - **Cleaner borders.** The colour of a country gathers in a narrower, more saturated band along its borders, and its coasts keep only a thin trace of it instead of a milky glow, so the relief and the shores read better under every player.
