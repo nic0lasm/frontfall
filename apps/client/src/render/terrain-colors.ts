@@ -34,6 +34,14 @@ export const BIOME_COLORS = {
 const ROCK = "#6A7C8E";
 
 /**
+ * Uplands and rock of the hot deserts: the dark brown stone of the Saharan
+ * massifs, not the slate and olive of the wet uplands, which read there as
+ * grey stains on the sand.
+ */
+const DESERT_HIGHLAND = "#8A7150";
+const DESERT_ROCK = "#6E5644";
+
+/**
  * Signed distance to the coast, in tiles, that the alpha channel holds at its
  * ends: land above 0.5, water below. The square root keeps the precision
  * near the coast, where the shader draws it, and the reach far out at sea,
@@ -110,6 +118,10 @@ export function bakeTerrainColors(options: TerrainColorOptions): Uint8Array {
   };
   const rock = linear(ROCK);
   const highland = linear(TERRAIN_COLORS.landLight);
+  const desertHighland = linear(DESERT_HIGHLAND);
+  const desertRock = linear(DESERT_ROCK);
+  const dryHighland: [number, number, number] = [0, 0, 0];
+  const dryRock: [number, number, number] = [0, 0, 0];
   const isWater = new Uint8Array(size);
   for (let tile = 0; tile < size; tile++) isWater[tile] = kinds[tile] === 0 ? 1 : 0;
   // From each tile's centre to the centre of the nearest tile of the other kind.
@@ -173,14 +185,24 @@ export function bakeTerrainColors(options: TerrainColorOptions): Uint8Array {
             (valueNoise(x * broadCells, y / 19, broadPeriod) - 0.5) * 10 +
             (valueNoise(x * fineCells, y / 6 + 31, finePeriod) - 0.5) * 4
           : h;
-      climate(polar, Math.sqrt(toWater[tile] as number) / tilesPerDegree, uplands, biome, color);
+      const moisture = climate(
+        polar,
+        Math.sqrt(toWater[tile] as number) / tilesPerDegree,
+        uplands,
+        biome,
+        color,
+      );
+      // How much of a hot desert this is: its uplands and rock turn brown.
+      const dry = (1 - smoothstep(0.18, 0.42, moisture)) * (1 - smoothstep(38, 48, polar));
+      mix(highland, desertHighland, dry, dryHighland);
+      mix(rock, desertRock, dry, dryRock);
       if (kind === 4) {
         // Impassable ground: rock, under ice toward the poles.
-        mix(rock, biome.snow, smoothstep(55, 70, polar), color);
+        mix(dryRock, biome.snow, smoothstep(55, 70, polar), color);
       } else {
         // Uplands pale toward the highland tone, then bare rock, then snow on the highest peaks.
-        mix(color, highland, smoothstep(12, 26, uplands) * 0.2, mixed);
-        mix(mixed, rock, smoothstep(22, 30, uplands) * 0.7, color);
+        mix(color, dryHighland, smoothstep(12, 26, uplands) * 0.2, mixed);
+        mix(mixed, dryRock, smoothstep(22, 30, uplands) * 0.7, color);
         mix(color, biome.snow, smoothstep(28.5, 31, h) * 0.7, color);
       }
       // Light from the north-west: slopes that face it lighten, the others darken.
@@ -191,9 +213,12 @@ export function bakeTerrainColors(options: TerrainColorOptions): Uint8Array {
         level(x, y - 2) -
         level(x, y + 2) +
         1.5 * (crest(x - 1, y) - crest(x + 1, y) + crest(x, y - 1) - crest(x, y + 1));
+      // Low plateaus are lit softly: lit as steeply as ranges, every one read as a
+      // dark stain on the plains and the sand. Ice caps lie smooth too.
+      const relief = (0.35 + 0.65 * smoothstep(13, 22, h)) * (1 - 0.6 * smoothstep(62, 74, polar));
       // A little grain per tile keeps close-ups from looking flat.
       const grain = (Math.imul(tile, 0x9e3779b1) >>> 24) / 255 - 0.5;
-      const shade = Math.min(1.4, Math.max(0.55, 1 + slope * 0.06 + grain * 0.05));
+      const shade = Math.min(1.4, Math.max(0.55, 1 + slope * 0.06 * relief + grain * 0.05));
       out[tile * 4] = toSrgbByte(color[0] * shade);
       out[tile * 4 + 1] = toSrgbByte(color[1] * shade);
       out[tile * 4 + 2] = toSrgbByte(color[2] * shade);
@@ -233,7 +258,7 @@ type Biomes = Record<keyof typeof BIOME_COLORS, readonly number[]>;
 /**
  * The ground of a climate, in linear RGB. Moisture falls in the dry belts
  * around 25 degrees and far from the sea, and rises at the equator; warmth
- * falls toward the poles and with height.
+ * falls toward the poles and with height. Returns the moisture, 0 to 1.
  */
 function climate(
   polar: number,
@@ -241,7 +266,7 @@ function climate(
   height: number,
   biome: Biomes,
   out: [number, number, number],
-): void {
+): number {
   const belt = 1 - 0.8 * Math.exp(-(((polar - 24) / 9) ** 2));
   const coastal = Math.exp(-inland / 6);
   const moisture = Math.min(
@@ -255,7 +280,7 @@ function climate(
     mix(biome.steppe, biome.grassland, smoothstep(0.32, 0.62, moisture), out);
   else mix(biome.desert, biome.steppe, smoothstep(0.14, 0.32, moisture), out);
   // The cold north: taiga where it is wet enough, tundra beyond, ice at the end.
-  if (warmth >= 0.4) return;
+  if (warmth >= 0.4) return moisture;
   const cold = COLD;
   mix(
     biome.tundra,
@@ -265,6 +290,7 @@ function climate(
   );
   mix(cold, biome.snow, 1 - smoothstep(0.02, 0.12, warmth), cold);
   mix(cold, out, smoothstep(0.24, 0.4, warmth), out);
+  return moisture;
 }
 
 /**

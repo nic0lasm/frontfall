@@ -817,12 +817,16 @@ const fragmentShader = /* glsl */ `
       float crest = clamp((h0 - hb) / 0.22, 0.0, 1.0);
       float steep = 1.0 - normal.z;
       // Warm earthy rock, alpine meadow left on the gentle slopes, snow only on the high crests.
-      vec3 rock = srgb3(96.0, 88.0, 78.0);
-      vec3 rockLight = srgb3(150.0, 139.0, 122.0);
+      // Sand and dry steppe: reddish, not green; its stone is brown too.
+      float arid = smoothstep(1.02, 1.25, base.r / max(base.g, 1e-3)) * (1.0 - forest);
+      vec3 rock = mix(srgb3(96.0, 88.0, 78.0), srgb3(104.0, 80.0, 62.0), arid);
+      vec3 rockLight = mix(srgb3(150.0, 139.0, 122.0), srgb3(166.0, 134.0, 102.0), arid);
       // Bare rock belongs to the mountains; hills keep their grass and only show stone on their steep sides.
       // Ice caps and polar ground come baked white: they keep their ice, never turn to rock.
+      // Ice lies smooth: a crumpled grain all over the caps read as foil.
       float ice = smoothstep(0.42, 0.62, baseLight);
-      shade = mix(shade, 1.0 + (shade - 1.0) * 0.25, ice);
+      shade = mix(shade, 1.0 + (shade - 1.0) * 0.15, ice);
+      albedo = mix(albedo, base * (0.94 + 0.12 * v1), ice);
       float bare = (rocky * (0.3 + 0.45 * smoothstep(0.03, 0.18, steep)) + (hm - rocky) * 0.35 * smoothstep(0.1, 0.3, steep)) * (1.0 - ice);
       albedo = mix(albedo, mix(rock, rockLight, crest) * (0.9 + 0.2 * nz(at * 0.4)), bare);
       albedo *= 1.0 - 0.16 * rocky * (1.0 - crest);
@@ -830,8 +834,6 @@ const fragmentShader = /* glsl */ `
       albedo = mix(albedo, srgb3(214.0, 220.0, 228.0), max(hm * snow * 0.8, ice * 0.5));
       // Close up, fields, crowns and stones, faded in before they could shimmer.
       float close = 1.0 - smoothstep(0.08, 0.18, pixel);
-      // Sand and dry steppe: reddish, not green.
-      float arid = smoothstep(1.02, 1.25, base.r / max(base.g, 1e-3)) * (1.0 - forest);
       if (close > 0.0) albedo *= mix(vec3(1.0), closeGround(at, forest, hm, ice, arid, pixel) * (1.0 - bare) + vec3(bare), close);
       // Warm light on the slopes facing the sun, cool shade in the folds: depth without chrome.
       vec3 tint = mix(vec3(0.9, 0.94, 1.04), vec3(1.05, 1.0, 0.9), smoothstep(0.7, 1.25, shade));
@@ -899,15 +901,19 @@ const fragmentShader = /* glsl */ `
       float dFront = mix(toFront, min(ring, toFront + 4.0), ringMix);
       // Pale colours already sit close to white: they get less of every brightening.
       float pale = smoothstep(0.35, 0.75, ownerLight);
-      float prox = pow(1.0 - clamp(dpx / (mine ? 12.0 : 14.0), 0.0, 1.0), 1.5);
+      // The rim hugs the border with other land; along a coast it is a thin
+      // trace, as a wide one read as a milky glow around every shore.
+      float landPx = mix(toFront, min(ring, toFront), ringMix);
+      float coastPx = coastIn / max(pixel, 1e-4);
+      float prox = max(pow(1.0 - clamp(landPx / (mine ? 9.0 : 8.0), 0.0, 1.0), 1.5), 0.45 * pow(1.0 - clamp(coastPx / 4.0, 0.0, 1.0), 2.0));
       // The owner's colour is a translucent tint over the lit land, deeper in
       // the heart, brighter at the rim, a little uneven from patch to patch.
       float vn = nz(at * 0.05 + float(owner) * 5.3) * 0.6 + nz(at * 0.17 + float(owner) * 2.1) * 0.4;
       vec3 glass = ownerColor * mix(vec3(0.9, 1.0, 1.1), vec3(1.1, 1.0, 0.86), vn) * (0.74 + 0.52 * vn) * (0.45 + 0.6 * shade) * mix(1.0, 0.55, pale);
-      vec3 fill = mix(albedo * shade * 1.25, glass, mix(0.32, 0.5, zoomedOut) * mix(1.0, 0.75, pale) * (1.0 - 0.22 * hm));
+      vec3 fill = mix(albedo * shade * 1.15, glass, mix(0.34, 0.5, zoomedOut) * mix(1.0, 0.75, pale) * (1.0 - 0.22 * hm));
       fill *= 1.0 + 0.2 * detail * fineFade + (fineFade > 0.0 ? 0.07 * (nz(at * 3.3) - 0.5) * fineFade : 0.0) + forest * (canopy - 0.5) * 0.3;
       fill *= mix(0.9, 1.0, prox);
-      vec3 rimColor = mix(ownerColor, vec3(1.0), (mine ? 0.5 : 0.18) * (1.0 - 0.7 * pale)) * mix(mine ? 1.35 : 1.18, 1.0, pale);
+      vec3 rimColor = mix(ownerColor, vec3(1.0), (mine ? 0.4 : 0.06) * (1.0 - 0.7 * pale)) * mix(mine ? 1.3 : 1.12, 1.0, pale);
       fill = mix(fill, rimColor, (mine ? 0.55 : 0.7) * (1.0 - 0.3 * pale) * prox);
       // A faint bevel: the rim catches the north-west light, the south-east one sinks.
       fill *= 1.0 + 0.28 * dot(inward, vec2(0.707, 0.707)) * (1.0 - smoothstep(0.0, 3.5, dpx));

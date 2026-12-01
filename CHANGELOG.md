@@ -4,6 +4,12 @@ Every release of Frontfall and what it changes in play, newest first. The format
 
 ## [Unreleased]
 
+### Changed
+
+- **Cleaner borders.** The colour of a country gathers in a narrower, more saturated band along its borders, and its coasts keep only a thin trace of it instead of a milky glow, so the relief and the shores read better under every player.
+- **Deserts without stains.** The low plateaus of the Sahara, Arabia and Australia no longer show as dark smudges on the sand, and the desert massifs are brown stone instead of grey slate.
+- **Smoother ice.** Greenland and Antarctica lie smooth and white instead of crumpled.
+
 ## [1.1.1] - 2026-11-22
 
 ### Changed
