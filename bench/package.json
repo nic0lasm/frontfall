@@ -24,11 +24,11 @@
     "@frontfall/engine": "workspace:*",
     "@frontfall/protocol": "workspace:*",
     "@frontfall/server": "workspace:*",
-    "three": "^0.187.0",
-    "ws": "^8.23.0"
+    "three": "^0.188.0",
+    "ws": "^8.23.4"
   },
   "devDependencies": {
-    "@types/three": "^0.187.0",
+    "@types/three": "^0.188.0",
     "@types/ws": "^8.18.2",
     "playwright-core": "^1.65.1",
     "tsx": "^4.23.15",
